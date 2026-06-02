@@ -1,0 +1,288 @@
+---
+title: Building Modern Web Apps with Next.js and React
+description: A comprehensive guide to building performant, scalable web applications using Next.js 13, React Server Components, and modern tooling.
+image: /images/blog/blog-post-1.jpg
+date: "2023-04-15"
+authors:
+  - shadcn
+---
+
+Modern web development has evolved significantly. In this post, we'll explore the patterns and tools that make building web applications faster, more maintainable, and more enjoyable.
+
+## Getting Started with Next.js 13
+
+Next.js 13 introduced a brand-new routing system built on top of React Server Components. The `app` directory brings layouts, loading states, and error boundaries as first-class primitives.
+
+Here's a basic page component in the new app directory:
+
+```tsx
+// app/page.tsx
+export default function HomePage() {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center">
+      <h1 className="text-4xl font-bold">Welcome to Next.js 13</h1>
+      <p className="mt-4 text-lg text-gray-600">
+        Built with the new App Router.
+      </p>
+    </main>
+  )
+}
+```
+
+### Layouts and Nested Routing
+
+One of the most powerful features is nested layouts. Each route segment can define its own layout that wraps child pages:
+
+```tsx
+// app/dashboard/layout.tsx
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex">
+      <aside className="w-64 border-r">
+        <nav>{/* Sidebar navigation */}</nav>
+      </aside>
+      <main className="flex-1 p-8">{children}</main>
+    </div>
+  )
+}
+```
+
+### Server Components vs Client Components
+
+By default, all components in the `app` directory are **Server Components**. You only need to add `"use client"` when you need interactivity:
+
+```tsx
+"use client"
+
+import { useState } from "react"
+
+export function Counter() {
+  const [count, setCount] = useState(0)
+
+  return (
+    <button onClick={() => setCount(count + 1)}>
+      Count: {count}
+    </button>
+  )
+}
+```
+
+## Data Fetching Patterns
+
+Next.js 13 simplifies data fetching with native `fetch` support in Server Components.
+
+### Fetching Data on the Server
+
+You can fetch data directly inside Server Components without `useEffect` or `getServerSideProps`:
+
+```tsx
+async function getPosts() {
+  const res = await fetch("https://api.example.com/posts", {
+    next: { revalidate: 3600 },
+  })
+  return res.json()
+}
+
+export default async function PostsPage() {
+  const posts = await getPosts()
+
+  return (
+    <ul>
+      {posts.map((post) => (
+        <li key={post.id}>{post.title}</li>
+      ))}
+    </ul>
+  )
+}
+```
+
+### Parallel Data Fetching
+
+Avoid waterfalls by fetching data in parallel:
+
+```tsx
+async function Dashboard() {
+  const [user, posts, analytics] = await Promise.all([
+    getUser(),
+    getPosts(),
+    getAnalytics(),
+  ])
+
+  return (
+    <>
+      <UserProfile user={user} />
+      <PostsList posts={posts} />
+      <AnalyticsChart data={analytics} />
+    </>
+  )
+}
+```
+
+## Styling with Tailwind CSS
+
+Tailwind CSS pairs beautifully with component-based architectures. Combined with `class-variance-authority` (CVA), you can build flexible, reusable components:
+
+```tsx
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "@/lib/utils"
+
+const buttonVariants = cva(
+  "inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors",
+  {
+    variants: {
+      variant: {
+        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        outline: "border border-input hover:bg-accent",
+        ghost: "hover:bg-accent hover:text-accent-foreground",
+      },
+      size: {
+        default: "h-10 px-4 py-2",
+        sm: "h-9 rounded-md px-3",
+        lg: "h-11 rounded-md px-8",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+      size: "default",
+    },
+  }
+)
+```
+
+### Dark Mode Support
+
+Implementing dark mode with Tailwind and `next-themes` is straightforward:
+
+```tsx
+import { ThemeProvider } from "next-themes"
+
+export function Providers({ children }: { children: React.ReactNode }) {
+  return (
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+      {children}
+    </ThemeProvider>
+  )
+}
+```
+
+## Content Management with MDX
+
+MDX lets you write JSX inside your Markdown files. Combined with Contentlayer, you get a type-safe content pipeline:
+
+```js
+// contentlayer.config.js
+import { defineDocumentType, makeSource } from "contentlayer/source-files"
+
+export const Post = defineDocumentType(() => ({
+  name: "Post",
+  filePathPattern: `blog/**/*.mdx`,
+  contentType: "mdx",
+  fields: {
+    title: { type: "string", required: true },
+    description: { type: "string" },
+    date: { type: "date", required: true },
+    published: { type: "boolean", default: true },
+  },
+}))
+
+export default makeSource({
+  contentDirPath: "./content",
+  documentTypes: [Post],
+})
+```
+
+### Syntax Highlighting with Rehype
+
+You can add syntax highlighting to your code blocks using `rehype-pretty-code` and Shiki:
+
+```js
+mdx: {
+  rehypePlugins: [
+    rehypeSlug,
+    [rehypePrettyCode, { theme: "github-dark" }],
+    [rehypeAutolinkHeadings, {
+      properties: { className: ["subheading-anchor"] },
+    }],
+  ],
+}
+```
+
+## Testing and Quality
+
+A well-tested codebase is critical for long-term maintainability.
+
+### Unit Testing with Vitest
+
+Vitest provides a fast, ESM-native testing framework:
+
+```ts
+import { describe, it, expect } from "vitest"
+import { formatDate } from "@/lib/utils"
+
+describe("formatDate", () => {
+  it("should format a date string", () => {
+    expect(formatDate("2023-01-15")).toBe("January 15, 2023")
+  })
+
+  it("should handle invalid dates gracefully", () => {
+    expect(formatDate("invalid")).toBe("Invalid Date")
+  })
+})
+```
+
+### End-to-End Testing with Playwright
+
+For critical user flows, Playwright provides reliable end-to-end testing:
+
+```ts
+import { test, expect } from "@playwright/test"
+
+test("user can navigate to blog post", async ({ page }) => {
+  await page.goto("/blog")
+  await page.click("text=Building Modern Web Apps")
+  await expect(page).toHaveURL(/\/blog\/building-modern-web-apps/)
+  await expect(page.locator("h1")).toContainText("Building Modern Web Apps")
+})
+```
+
+## Deployment and Performance
+
+### Optimizing for Core Web Vitals
+
+Key strategies for maintaining good performance scores:
+
+- **Use `next/image`** for automatic image optimization
+- **Lazy load** below-the-fold components with `next/dynamic`
+- **Minimize client-side JavaScript** by leveraging Server Components
+- **Use streaming** with `loading.tsx` for instant loading states
+
+### Deploying to Vercel
+
+Deploying a Next.js app to Vercel takes seconds:
+
+```bash
+# Install the Vercel CLI
+npm i -g vercel
+
+# Deploy from your project directory
+vercel
+
+# Deploy to production
+vercel --prod
+```
+
+## Conclusion
+
+Next.js 13 represents a paradigm shift in how we build web applications. The combination of Server Components, the new App Router, and the rich ecosystem of tools like Tailwind CSS, Contentlayer, and MDX makes it easier than ever to build fast, accessible, and maintainable web apps.
+
+The key takeaways are:
+
+1. **Embrace Server Components** — they reduce client-side JavaScript and improve performance.
+2. **Use layouts** to share UI across routes without re-rendering.
+3. **Fetch data where you need it** — colocate data fetching with the components that use it.
+4. **Invest in content tooling** — MDX and Contentlayer provide a great developer experience for content-heavy sites.
+5. **Test at multiple levels** — unit tests for logic, integration tests for components, and E2E tests for critical flows.
